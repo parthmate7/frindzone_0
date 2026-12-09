@@ -62,7 +62,7 @@ export const social = {
       if (!['avatar_url', 'cover_url'].includes(field)) throw new Error('Choose a valid profile image type.')
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPG, PNG, or WebP image.')
       if (file.size > 5 * 1024 * 1024) throw new Error('Profile images need to be smaller than 5 MB.')
-      const path = `${user.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, '_')}`
+      const path = `${user.id}/${(Math.random().toString(36).slice(2)+Date.now().toString(36))}-${file.name.replace(/[^\w.-]/g, '_')}`
       const bucket = field === 'avatar_url' ? 'avatars' : 'covers'
       const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type })
       if (uploadError) throw uploadError
@@ -150,7 +150,7 @@ export const social = {
     if (!user) throw new Error('Please sign in before sharing a post.')
     let image_url = null
     if (image) {
-      const path = `${user.id}/${crypto.randomUUID()}-${image.name}`
+      const path = `${user.id}/${(Math.random().toString(36).slice(2)+Date.now().toString(36))}-${image.name}`
       const { error: uploadError } = await supabase.storage.from('posts').upload(path, image)
       if (uploadError) throw uploadError
       image_url = path
@@ -159,6 +159,11 @@ export const social = {
       .select('*, profiles(*), likes(count), comments(count)').single()
     if (error) throw error
     return postFromRow(data)
+  },
+  async deletePost(postId) {
+    if (!isBackendConfigured) return
+    const { error } = await supabase.from('posts').delete().eq('id', postId)
+    if (error) throw error
   },
   async toggleLike(postId, liked) {
     if (!isBackendConfigured) return demo()
@@ -296,7 +301,7 @@ export const social = {
     if (!isBackendConfigured) return demo()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error('Please sign in to share a story.')
-    const path = `${user.id}/${crypto.randomUUID()}-${image.name}`
+    const path = `${user.id}/${(Math.random().toString(36).slice(2)+Date.now().toString(36))}-${image.name}`
     const { error: uploadError } = await supabase.storage.from('stories').upload(path, image)
     if (uploadError) throw uploadError
     const image_url = path

@@ -55,7 +55,6 @@ function SideNav({ active, user }) {
       <item.icon size={19} strokeWidth={1.9} /><span>{item.label}</span>{item.badge && <i>{item.badge}</i>}
     </Link>)}</nav>
     <div className="sidebar-bottom">
-      <div className="sidebar-prompt"><span className="prompt-sparkle">✳</span><strong>Good things grow<br />when shared.</strong><p>Make today a little more connected.</p><Link to="/create">Share a moment <ArrowRight size={14} /></Link></div>
       <Link to="/settings" className="nav-link"><Settings size={19} /><span>Settings</span></Link>
       <Link to={`/profile/${user.handle}`} className="mini-profile"><Avatar user={user} size="sm" /><span><b>{user.name}</b><small>@{user.handle}</small></span><MoreHorizontal size={18} /></Link>
     </div>
@@ -75,12 +74,11 @@ function QuickAdd({ profile }) {
       if (friendship?.status === 'pending' && friendship.direction === 'outgoing') {
         if (isBackendConfigured) await social.cancelFriendRequest(friendship.id)
         setFriendship(null)
-        isBackendConfigured ? toast.success('Friend request cancelled.') : previewToast()
+        isBackendConfigured ? toast.success('Friend request cancelled.') : null
       } else {
         if (isBackendConfigured) await social.sendFriendRequest(profile.id)
         setFriendship({ status: 'pending', direction: 'outgoing' })
-        if (isBackendConfigured) toast.success('Friend request sent!')
-        else previewToast()
+        if (isBackendConfigured) toast.success('Friend request sent!') 
       }
     } catch (e) { toast.error(e.message) }
   }
@@ -114,7 +112,6 @@ function AppLayout({ children, user }) {
     <SideNav active={active} user={user} />
     <div className="mobile-top"><Brand compact /><span>Your little corner of the internet <span className="top-heart">♡</span></span><Link to="/notifications"><Bell size={20} /></Link></div>
     <main className="main-column"><PreviewNotice />{children}</main>
-    <RightRail realMode={isBackendConfigured} />
     <MobileNav active={active} user={user} />
   </div>
 }
@@ -199,18 +196,20 @@ function ComposeBox({ onCreate, user }) {
 
 function PostCard({ post, savedIds, onSave, user }) {
   const author = typeof post.user === 'string' ? person(post.user) : post.user || post.profiles || person('mira')
-  const [liked, setLiked] = useState(false)
+  const [liked, setLiked] = useState(() => localStorage.getItem(`friendzone.liked.${post.id}`) === '1')
   const [localSaved, setLocalSaved] = useState(false)
   const saved = savedIds ? savedIds.includes(post.id) : localSaved
   const [menuOpen, setMenuOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [comment, setComment] = useState('')
   const [showComment, setShowComment] = useState(false)
-  const [commentTotal, setCommentTotal] = useState(Number(post.comments || 0))
-  const [localComments, setLocalComments] = useState([])
+  const [commentTotal, setCommentTotal] = useState(() => Number(localStorage.getItem(`friendzone.commentTotal.${post.id}`) || post.comments || 0))
+  const [localComments, setLocalComments] = useState(() => { try { return JSON.parse(localStorage.getItem(`friendzone.comments.${post.id}`) || '[]') } catch { return [] } })
   const [comments, setComments] = useState([])
   const [commentsLoaded, setCommentsLoaded] = useState(!isBackendConfigured)
   const [commentsLoading, setCommentsLoading] = useState(false)
+  useEffect(() => { localStorage.setItem(`friendzone.liked.${post.id}`, liked ? '1' : '0') }, [liked, post.id])
+  useEffect(() => { localStorage.setItem(`friendzone.commentTotal.${post.id}`, String(commentTotal)) }, [commentTotal, post.id])
   const toggleComments = async () => {
     const opening = !showComment
     setShowComment(opening)
@@ -221,7 +220,7 @@ function PostCard({ post, savedIds, onSave, user }) {
     finally { setCommentsLoading(false) }
   }
   const like = async () => {
-    try { if (isBackendConfigured) await social.toggleLike(post.id, liked); setLiked(!liked); if (!liked) toast.success('A little love sent 💛'); else previewToast() }
+    try { if (isBackendConfigured) await social.toggleLike(post.id, liked); setLiked(!liked); if (!liked) toast.success('A little love sent 💛') }
     catch (e) { toast.error(e.message) }
   }
   const submitComment = async e => {
@@ -229,7 +228,7 @@ function PostCard({ post, savedIds, onSave, user }) {
     if (!comment.trim()) return
     try {
       if (isBackendConfigured) await social.addComment(post.id, comment)
-      else previewToast()
+      else 
       setLocalComments(current => [...current, { id: Date.now(), content: comment.trim(), author: user || person('mira') }])
       setCommentTotal(total => total + 1)
       setComment(''); setShowComment(false)
@@ -243,7 +242,7 @@ function PostCard({ post, savedIds, onSave, user }) {
   }
   if (hidden) return null
   return <article className="post-card" id={`post-${post.id}`}>
-    <header className="post-author"><Link to={`/profile/${author.handle}`}><Avatar user={author} size="md" /></Link><div><Link className="author-name" to={`/profile/${author.handle}`}>{author.name}<span className="verified">✦</span></Link><span className="post-meta">{post.time || 'just now'}{post.place && <> <span>·</span> <MapPin size={12} /> {post.place}</>}</span></div><div className="post-menu-wrap"><button className="icon-button post-menu" aria-label="Post options" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={21} /></button>{menuOpen && <div className="post-options-menu"><button onClick={share}>Copy post link</button><button onClick={() => { setHidden(true); toast('This moment is hidden from your feed.') }}>Hide this moment</button></div>}</div></header>
+    <header className="post-author"><Link to={`/profile/${author.handle}`}><Avatar user={author} size="md" /></Link><div><Link className="author-name" to={`/profile/${author.handle}`}>{author.name}<span className="verified">✦</span></Link><span className="post-meta">{post.time || 'just now'}{post.place && <> <span>·</span> <MapPin size={12} /> {post.place}</>}</span></div><div className="post-menu-wrap"><button className="icon-button post-menu" aria-label="Post options" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={21} /></button>{menuOpen && <div className="post-options-menu"><button onClick={share}>Copy post link</button><button onClick={() => { setHidden(true); toast('This moment is hidden from your feed.') }}>Hide this moment</button>{(post.user?.id === user?.id || post.user === user?.id || post.author_id === user?.id) && <button onClick={async () => { try { if (isBackendConfigured) await social.deletePost(post.id); else { const stored = JSON.parse(localStorage.getItem('friendzone.posts') || '[]'); localStorage.setItem('friendzone.posts', JSON.stringify(stored.filter(p => p.id !== post.id))) } setHidden(true); toast.success('Post deleted.') } catch (e) { toast.error(e.message) } }}>Delete post</button>}</div>}</div></header>
     <p className="post-copy">{post.text || post.content}</p>
     {post.image_url && <div className="post-image"><img src={post.image_url} alt={`Moment shared by ${author.name}`} /></div>}
     {post.art && <div className={`post-art art-${post.art}`} role="img" aria-label={`${post.art} moment shared by ${author.name}`}>
@@ -258,7 +257,7 @@ function PostCard({ post, savedIds, onSave, user }) {
         if (isBackendConfigured) await social.toggleSave(post.id, saved)
         setLocalSaved(!saved)
         onSave?.(post, !saved)
-        if (!isBackendConfigured) previewToast()
+        if (!isBackendConfigured) { /* no toast */ }
         else toast.success(saved ? 'Removed from your saved moments.' : 'Saved for a little later.')
       } catch (e) { toast.error(e.message) }
     }}><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} /></button></div>
@@ -336,13 +335,9 @@ function Explore() {
     return () => { active = false; clearTimeout(timer) }
   }, [query])
   const results = isBackendConfigured ? profiles : []
-  return <><PageTitle eyebrow="A GOOD PLACE TO START" title={<>Find your <em>kind of people.</em></>} description="New friends, familiar faces, and a little inspiration." />
-    <div className="search-field"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people, interests, places…" autoComplete="off" /></div>
-    <div className="explore-banner"><div><span>YOUR NEXT FAVORITE PERSON</span><h2>Connection starts<br />with a hello.</h2><p>There are good people just around the corner.</p><Link to="/search">Discover your community <ArrowRight size={15} /></Link></div><div className="banner-sun">♡</div><div className="banner-orbit">✳</div></div>
-    <div className="section-heading explore-section-heading"><div><h2>{query ? 'People we found' : 'A few people to meet'}</h2><p>{query ? `${results.length} ${results.length === 1 ? 'person' : 'people'} found` : 'Some new faces from around your corner.'}</p></div><button onClick={() => setQuery('')} className="text-button">Refresh <Sparkles size={15} /></button></div>
-    {searchLoading ? <div className="loading-state"><span className="loader" /> Finding your people…</div> : results.length ? <div className="people-list">{results.map((p, i) => <PersonRow key={p.id} user={p} note={i === 0 ? 'You both love slow Sunday mornings' : i === 1 ? '3 mutual friends' : 'A lovely new face nearby'} />)}</div> : <EmptyState title="No people found just yet" text="Try another name or browse the whole community." />}
-    <section className="topic-section"><h3>Find your people by interest</h3><div className="topic-pills">{['☕ Coffee walks', '🌿 Getting outside', '🎨 Making things', '📚 Book people', '🍜 Good food'].map(t => <button key={t} onClick={() => setQuery(t.split(' ').slice(1).join(' '))}>{t}</button>)}</div></section>
-  </>
+  return <><PageTitle eyebrow="PEOPLE" title={<>Find your people.</>} description="Search by name or username." />
+    <div className="search-field"><Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search people…" autoComplete="off" /></div>
+    {searchLoading ? <div className="loading-state"><span className="loader" /> Finding your people…</div> : results.length ? <div className="people-list">{results.map((p) => <PersonRow key={p.id} user={p} />)}</div> : <EmptyState title="No people found" text="Try another name." />}</>
 }
 
 function PersonRow({ user, note, mode = 'add', onRemove, onRespond }) {
@@ -356,7 +351,7 @@ function PersonRow({ user, note, mode = 'add', onRemove, onRespond }) {
     return () => { active = false }
   }, [mode, user.id])
   const connect = async () => {
-    if (!isBackendConfigured) { setConnected(!connected); return previewToast() }
+    if (!isBackendConfigured) { setConnected(!connected); return  }
     try {
       if (friendship?.status === 'pending' && friendship.direction === 'outgoing') {
         await social.cancelFriendRequest(friendship.id)
@@ -374,8 +369,7 @@ function PersonRow({ user, note, mode = 'add', onRemove, onRespond }) {
       if (isBackendConfigured) await social.respondToFriendRequest(user.friendshipId, status)
       onRespond?.(user.friendshipId)
       setConnected(true)
-      if (isBackendConfigured) toast.success(status === 'accepted' ? `${user.name} is now your friend.` : 'Request dismissed.')
-      else previewToast()
+      if (isBackendConfigured) toast.success(status === 'accepted' ? `${user.name} is now your friend.` : 'Request dismissed.') 
     } catch (e) { toast.error(e.message) }
   }
   return <article className="person-row"><Link to={`/profile/${user.handle}`}><Avatar user={user} size="lg" /></Link><div className="person-row-info"><Link to={`/profile/${user.handle}`}><b>{user.name}</b> <span>@{user.handle}</span></Link><p>{user.bio}</p><small>{note}</small></div>{mode === 'requests' ? connected ? <span className="accepted-note"><Check size={14} /> Done</span> : <div className="request-actions"><button className="primary-button" onClick={() => respond('accepted')}>Accept</button><button className="outline-button" onClick={() => respond('declined')}>Ignore</button></div> : mode === 'friend' ? <div className="request-actions"><Link className="outline-button" to={`/profile/${user.handle}`}>Profile</Link><Link className="outline-button" to={`/messages?to=${user.id}`}><MessageCircle size={14} /> Message</Link><button className="outline-button" onClick={async () => {
@@ -444,7 +438,7 @@ function ProfilePage({ posts, session, savedIds, onSave, user }) {
   }, [profile.id, session?.user?.id])
   if (!profile) return <><PageTitle eyebrow="THE COMMUNITY" title={<>This profile <em>isn’t here.</em></>} description="It may have moved or been removed." /><EmptyState title="We couldn’t find this person" text="Try another name or explore your community." action="Explore people" /></>
   const toggleFollow = async () => {
-    if (!isBackendConfigured) { setFollowing(!following); return previewToast() }
+    if (!isBackendConfigured) { setFollowing(!following); return  }
     try { await social.setFollowing(profile.id, following); setFollowing(!following); toast.success(following ? 'You unfollowed this person.' : 'You’re following along!') }
     catch (e) { toast.error(e.message) }
   }
@@ -479,8 +473,8 @@ function ProfilePage({ posts, session, savedIds, onSave, user }) {
             : friendship?.status === 'declined' ? <button className="outline-button" disabled>Request declined</button>
               : <button className="outline-button" onClick={() => friendAction()}><UserPlus size={15} /> Add friend</button>}
       <Link className="outline-button" to={`/messages?to=${profile.id}`}><MessageCircle size={16} /> Message</Link></>}</div></div>
-    <div className="profile-details"><h1>{profile.name} <span className="verified">✦</span></h1><p className="profile-handle">@{profile.handle}</p><p className="profile-bio">{profile.bio}</p><div className="profile-meta"><span><MapPin size={15} /> {profile.location || 'Somewhere lovely'}</span><span><CalendarDays size={15} /> Joined {profile.created_at ? new Date(profile.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'May 2023'}</span></div><div className="profile-counts"><span><b>{stats ? stats.friends : isBackendConfigured ? '—' : profile.id === 'mira' ? '248' : '89'}</b> friends</span><span><b>{stats ? stats.followers : isBackendConfigured ? '—' : '1.2k'}</b> followers</span><span><b>{stats ? stats.following : isBackendConfigured ? '—' : '384'}</b> following</span></div></div>
-    <div className="profile-tabs"><button className="selected">Moments</button><button onClick={() => previewToast()}>Photos</button><button onClick={() => previewToast()}>About</button></div>
+    <div className="profile-details"><h1>{profile.name} <span className="verified">✦</span></h1><p className="profile-handle">@{profile.handle}</p><p className="profile-bio">{profile.bio}</p><div className="profile-meta"><span><MapPin size={15} /> {profile.location || 'Somewhere lovely'}</span><span><CalendarDays size={15} /> Joined {profile.created_at ? new Date(profile.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'May 2023'}</span></div><div className="profile-counts"><span><b>{stats ? stats.friends : isBackendConfigured ? '—' : '—'}</b> friends</span><span><b>{stats ? stats.followers : isBackendConfigured ? '—' : '—'}</b> followers</span><span><b>{stats ? stats.following : isBackendConfigured ? '—' : '—'}</b> following</span></div></div>
+
     {(own ? posts.filter(p => p.user?.id === profile.id || p.user === profile.id || p.user === 'mira') : posts.filter(p => p.user?.id === profile.id || p.user === profile.id)).length ? (own ? posts.filter(p => p.user?.id === profile.id || p.user === profile.id || p.user === 'mira') : posts.filter(p => p.user?.id === profile.id || p.user === profile.id)).map(p => <PostCard key={p.id} post={p} user={user} savedIds={savedIds} onSave={onSave} />) : <EmptyState title="A fresh little start" text={own ? 'Your shared moments will find a home here.' : `${profile.name.split(' ')[0]} hasn’t shared a moment yet.`} icon={Feather} action={own ? 'Share a moment' : null} to="/create" />}
   </>
 }
@@ -626,7 +620,7 @@ function Messages({ session }) {
   const send = async e => {
     e.preventDefault()
     if (!message.trim()) return
-    if (!isBackendConfigured) { setSent([...sent, message]); setMessage(''); previewToast(); return }
+    if (!isBackendConfigured) { setSent([...sent, message]); setMessage(''); ; return }
     if (!conversationId) return toast.error('Choose a conversation first.')
     try {
       await social.sendMessage(conversationId, message.trim())
@@ -643,6 +637,53 @@ function Messages({ session }) {
       <div className="chat-panel"><header><Avatar user={active} size="sm" /><span><b>{active.name}</b><small>{isBackendConfigured ? 'A private conversation' : 'Preview conversation · not saved'}</small></span><button className="icon-button" onClick={() => toast('Conversation details are not available yet.')}><MoreHorizontal size={20} /></button></header><div className="chat-messages">{isBackendConfigured ? messageLoading ? <div className="loading-state"><span className="loader" /> Loading messages…</div> : realMessages.length ? realMessages.map(item => <div className={`chat-bubble ${item.sender_id === session?.user?.id ? 'sent' : 'received'}`} key={item.id}>{item.content}<small>{new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{item.sender_id === session?.user?.id && item.read_at ? ' · Seen' : ''}</small></div>) : <div className="chat-date">Say a kind hello to start the conversation.</div> : <><div className="chat-date">SUNDAY, JUNE 16</div><div className="chat-bubble received">Hey Mira! How have you been? I’ve been meaning to catch up ✨<small>10:14 am</small></div><div className="chat-bubble sent">So good to hear from you! We should grab coffee sometime this week ☕<small>10:22 am · Seen</small></div><div className="chat-bubble received">That sounds lovely! Sunday morning?</div>{sent.map((m, i) => <div className="chat-bubble sent" key={i}>{m}<small>Preview only</small></div>)}</>}</div><form onSubmit={send} className="chat-input"><button type="button" aria-label="Add emoji" onClick={() => setMessage(message + ' ✨')}><Smile size={20} /></button><input value={message} onChange={e => setMessage(e.target.value)} placeholder={`Message ${active.name.split(' ')[0]}…`} /><button className="send-button" aria-label="Send message" disabled={!message.trim()}><Send size={17} /></button></form></div>
     </div>
   </>
+}
+
+function InstagramLogin() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = location.state?.from?.pathname || '/feed'
+  const [form, setForm] = useState({ username: '', password: '' })
+  const [loading, setLoading] = useState(false)
+  const submit = async e => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      if (!isBackendConfigured) {
+        await signInLocally({ email: form.username, password: form.password })
+      } else {
+        await social.signIn({ email: form.username, password: form.password })
+      }
+      toast.success('Welcome back!')
+      navigate(returnTo, { replace: true })
+    } catch (err) { toast.error(err.message) }
+    finally { setLoading(false) }
+  }
+  return <div className="ig-login-page"><div className="ig-login-card"><div className="ig-logo">FriendZone</div><form onSubmit={submit} className="ig-login-form"><input type="text" placeholder="Phone number, username, or email" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} required /><input type="password" placeholder="Password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required /><button className="ig-login-btn" disabled={loading || !form.username || !form.password}>{loading ? 'Logging in…' : 'Log in'}</button></form><div className="ig-divider"><span>OR</span></div><button className="ig-fb-btn" type="button">Log in with Facebook</button><Link to="/forgot-password" className="ig-forgot">Forgot password?</Link></div><div className="ig-signup-card">Don't have an account? <Link to="/signup">Sign up</Link></div></div>
+}
+
+function InstagramSignup() {
+  const navigate = useNavigate()
+  const [form, setForm] = useState({ email: '', password: '', name: '', username: '' })
+  const [loading, setLoading] = useState(false)
+  const submit = async e => {
+    e.preventDefault()
+    if (form.password.length < 8) return toast.error('Password needs at least 8 characters.')
+    setLoading(true)
+    try {
+      if (!isBackendConfigured) {
+        await signUpLocally({ email: form.email, password: form.password, username: form.username, displayName: form.name })
+        toast.success('Account created on this device.')
+        navigate('/feed', { replace: true })
+      } else {
+        await social.signUp({ email: form.email, password: form.password, username: form.username, displayName: form.name })
+        toast.success('Check your email to confirm your account.')
+        navigate('/login', { replace: true })
+      }
+    } catch (err) { toast.error(err.message) }
+    finally { setLoading(false) }
+  }
+  return <div className="ig-login-page"><div className="ig-login-card"><div className="ig-logo">FriendZone</div><p className="ig-signup-sub">Sign up to see photos and videos from your friends.</p><button className="ig-fb-btn" type="button">Log in with Facebook</button><div className="ig-divider"><span>OR</span></div><form onSubmit={submit} className="ig-login-form"><input type="email" placeholder="Email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required /><input type="text" placeholder="Full Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required /><input type="text" placeholder="Username" value={form.username} onChange={e => setForm({ ...form, username: e.target.value.replace(/[^a-zA-Z0-9_]/g, '') })} required minLength="3" /><input type="password" placeholder="Password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength="8" /><button className="ig-login-btn" disabled={loading}>{loading ? 'Signing up…' : 'Sign up'}</button></form><p className="ig-terms">By signing up, you agree to our Terms and Privacy Policy.</p></div><div className="ig-signup-card">Have an account? <Link to="/login">Log in</Link></div></div>
 }
 
 function AuthPage({ type }) {
@@ -744,7 +785,7 @@ function EditProfile({ session, user }) {
         window.dispatchEvent(new Event('friendzone:profile-updated'))
       }
       if (isBackendConfigured) toast.success('Your profile was updated!')
-      else previewToast()
+      else 
       navigate(`/profile/${username || user?.handle || 'miramakes'}`)
     } catch (err) { toast.error(err.message) }
     finally { setSaving(false) }
@@ -790,7 +831,7 @@ function CreatePost({ setPosts, user }) {
 
 function Saved({ savedPosts, savedIds, onSave, user }) { return <><PageTitle eyebrow="KEEP THE GOOD ONES" title={<>Saved <em>moments.</em></>} description="The posts you wanted to come back to." />{savedPosts.length ? savedPosts.map(post => <PostCard key={post.id} post={post} user={user} savedIds={savedIds} onSave={onSave} />) : <EmptyState title="A little something for later" text="Save a post you love and it’ll be waiting for you here." icon={Bookmark} action="Explore moments" to="/feed" />}</> }
 
-function SettingsPage({ session }) {
+function SettingsPage({ session, darkMode, setDarkMode }) {
   const [emailUpdates, setEmailUpdates] = useState(true)
   const [privateProfile, setPrivateProfile] = useState(false)
   useEffect(() => {
@@ -803,11 +844,12 @@ function SettingsPage({ session }) {
   }, [session])
   const changePreference = async (key, value, setter) => {
     setter(value)
-    if (!isBackendConfigured) { previewToast(); return }
+    if (!isBackendConfigured) { ; return }
     try { await social.updateSettings({ [key]: value }); toast.success('Your preference was saved.') }
     catch (e) { setter(!value); toast.error(e.message) }
   }
-  return <><PageTitle eyebrow="YOUR SPACE, YOUR WAY" title={<>Your <em>settings.</em></>} description="Make FriendZone feel a little more like you." /><div className="settings-card">    <div className="settings-group"><h3>Account</h3><Link to="/edit-profile" className="setting-row"><span><b>Edit profile</b><small>Your name, bio, and photo</small></span><ArrowRight size={17} /></Link><button className="setting-row" onClick={() => toast('Email changes are available with a connected account.')}><span><b>Email address</b><small>{session?.user?.email || 'mira@example.com'}</small></span><ArrowRight size={17} /></button></div><div className="settings-group"><h3>Privacy & notifications</h3><Toggle label="Private profile" text="Only friends can see your moments" value={privateProfile} onChange={value => changePreference('private_profile', value, setPrivateProfile)} /><Toggle label="Email updates" text="Get a little roundup of your week" value={emailUpdates} onChange={value => changePreference('email_updates', value, setEmailUpdates)} /></div><div className="settings-group"><h3>Your community</h3><Link to="/privacy" className="setting-row"><span><b>Privacy & safety</b><small>Manage your personal information</small></span><ArrowRight size={17} /></Link><Link to="/saved" className="setting-row"><span><b>Your saved moments</b><small>Things you want to remember</small></span><ArrowRight size={17} /></Link></div><div className="settings-group"><h3>Connection</h3><div className="backend-card"><div><span className={`status-dot ${isBackendConfigured ? 'online' : ''}`} /><b>{isBackendConfigured ? 'Supabase is connected' : 'Preview mode'}</b></div><p>{isBackendConfigured ? 'Your social actions can connect to your account.' : 'Your local sign-in stays on this browser. Connect Supabase for cloud-saved posts, friends, and messages.'}</p><Link to="/#setup" onClick={e => { e.preventDefault(); toast('See README.md for the Supabase setup steps.') }}>How to connect <ArrowRight size={14} /></Link></div></div><button className="signout-button" onClick={async () => {
+  return <><PageTitle eyebrow="YOUR SPACE, YOUR WAY" title={<>Your <em>settings.</em></>} description="Make FriendZone feel a little more like you." /><div className="settings-card">    <div className="settings-group"><h3>Account</h3><Link to="/edit-profile" className="setting-row"><span><b>Edit profile</b><small>Your name, bio, and photo</small></span><ArrowRight size={17} /></Link><button className="setting-row" onClick={() => toast('Email changes are available with a connected account.')}><span><b>Email address</b><small>{session?.user?.email || 'mira@example.com'}</small></span><ArrowRight size={17} /></button></div><div className="settings-group"><h3>Privacy & notifications</h3><Toggle label="Private profile" text="Only friends can see your moments" value={privateProfile} onChange={value => changePreference('private_profile', value, setPrivateProfile)} /><Toggle label="Email updates" text="Get a little roundup of your week" value={emailUpdates} onChange={value => changePreference('email_updates', value, setEmailUpdates)} />
+<Toggle label="Dark mode" text="Switch to a darker look" value={darkMode} onChange={setDarkMode} /></div><div className="settings-group"><h3>Your community</h3><Link to="/privacy" className="setting-row"><span><b>Privacy & safety</b><small>Manage your personal information</small></span><ArrowRight size={17} /></Link><Link to="/saved" className="setting-row"><span><b>Your saved moments</b><small>Things you want to remember</small></span><ArrowRight size={17} /></Link></div><div className="settings-group"><h3>Connection</h3><div className="backend-card"><div><span className={`status-dot ${isBackendConfigured ? 'online' : ''}`} /><b>{isBackendConfigured ? 'Supabase is connected' : 'Preview mode'}</b></div><p>{isBackendConfigured ? 'Your social actions can connect to your account.' : 'Your local sign-in stays on this browser. Connect Supabase for cloud-saved posts, friends, and messages.'}</p><Link to="/#setup" onClick={e => { e.preventDefault(); toast('See README.md for the Supabase setup steps.') }}>How to connect <ArrowRight size={14} /></Link></div></div><button className="signout-button" onClick={async () => {
     if (!isBackendConfigured) {
       if (session) { signOutLocally(); toast.success('You’re signed out on this device.') }
       else toast('You’re browsing the preview without an account.')
@@ -849,15 +891,21 @@ function Terms() {
 }
 
 function HomeLanding() {
-  return <div className="landing"><nav><Brand /><div><Link to="/login">Sign in</Link><Link to="/signup" className="primary-button">Find your people <ArrowRight size={15} /></Link></div></nav><section className="landing-hero"><div className="landing-copy"><span className="eyebrow"><span className="online-dot" /> A LITTLE MORE HUMAN, EVERY DAY</span><h1>Good people.<br /><em>Closer.</em></h1><p>There’s a place for the people who make your life feel a little more like yours. Pull up a chair.</p><div className="hero-actions"><Link to="/signup" className="primary-button">Make yourself at home <ArrowRight size={17} /></Link><Link to="/feed" className="secondary-link">Take a little look around <ArrowRight size={15} /></Link></div></div><div className="landing-art"><div className="landing-paper"><span className="paper-star">✳</span><span className="paper-heart">♡</span><div className="paper-copy">the best<br />things are<br /><em>shared.</em></div><div className="paper-doodle">✿</div></div><div className="orbit-note note-one">a coffee catch-up ☕</div><div className="orbit-note note-two">your people, right here</div><div className="landing-orbit orbit-a" /><div className="landing-orbit orbit-b" /></div></section><section className="landing-lower"><div><span>YOUR PEOPLE ARE HERE</span><h2>More hello.<br /><em>Less scrolling alone.</em></h2></div><div><p>FriendZone is a softer place to keep up, share the little things, and make space for the people you haven’t met yet.</p><Link to="/signup">Come find your people <ArrowRight size={15} /></Link></div></section><footer>© 2025 FriendZone · made with a little love <span><Link to="/privacy">Privacy</Link> · <Link to="/explore">Community</Link> · <Link to="/terms">Terms</Link></span></footer></div>
+  return <div className="landing"><nav><Brand /><div><Link to="/login">Sign in</Link><Link to="/signup" className="primary-button">Sign up</Link></div></nav><section className="landing-hero"><div className="landing-copy"><h1>FriendZone</h1><p>Share moments with your people.</p><div className="hero-actions"><Link to="/signup" className="primary-button">Create account</Link><Link to="/login" className="secondary-link">Log in</Link></div></div></section></div>
 }
 
 function App() {
-  const [posts, setPosts] = useState([])
+  const [posts, setPosts] = useState(() => {
+    if (isBackendConfigured) return []
+    try { return JSON.parse(localStorage.getItem('friendzone.posts') || '[]') } catch { return [] }
+  })
+  useEffect(() => { if (!isBackendConfigured) localStorage.setItem('friendzone.posts', JSON.stringify(posts)) }, [posts])
   const [savedPosts, setSavedPosts] = useState([])
   const [loading, setLoading] = useState(false)
   const [session, setSession] = useState(() => isBackendConfigured ? null : getLocalSession())
   const [authLoading, setAuthLoading] = useState(isBackendConfigured)
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('theme') === 'dark')
+  useEffect(() => { document.documentElement.classList.toggle('dark', darkMode); localStorage.setItem('theme', darkMode ? 'dark' : 'light') }, [darkMode])
   const [profileData, setProfileData] = useState(null)
   useEffect(() => {
     if (!isBackendConfigured || !session?.user?.id) { setProfileData(null); return }
@@ -914,8 +962,8 @@ function App() {
     <Toaster position="top-center" toastOptions={{ duration: 3000, style: { background: '#31243c', color: '#fff', borderRadius: '12px', fontFamily: 'DM Sans' } }} />
     <Routes>
       <Route path="/" element={<HomeLanding />} />
-      <Route path="/login" element={<AuthPage type="login" />} />
-      <Route path="/signup" element={<AuthPage type="signup" />} />
+<Route path="/login" element={<AuthPage type="login" />} />
+<Route path="/signup" element={<AuthPage type="signup" />} />
       <Route path="/forgot-password" element={<AuthPage type="forgot" />} />
       <Route path="/reset-password" element={<AuthPage type="reset" />} />
       <Route path="/feed" element={<AppPage authLoading={authLoading} session={session} user={currentUser}>{loading ? <div className="loading-state"><span className="loader" /> Gathering your people…</div> : <Feed posts={posts} setPosts={setPosts} user={currentUser} savedIds={savedIds} onSave={onSave} />}</AppPage>} />
@@ -930,7 +978,7 @@ function App() {
       <Route path="/messages" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><Messages session={session} /></AppPage>} />
       <Route path="/create" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><CreatePost setPosts={setPosts} user={currentUser} /></AppPage>} />
       <Route path="/saved" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><Saved savedPosts={savedPosts} savedIds={savedIds} onSave={onSave} user={currentUser} /></AppPage>} />
-      <Route path="/settings" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><SettingsPage session={session} /></AppPage>} />
+      <Route path="/settings" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><SettingsPage session={session} darkMode={darkMode} setDarkMode={setDarkMode} /></AppPage>} />
       <Route path="/privacy" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><Privacy /></AppPage>} />
       <Route path="/terms" element={<AppPage authLoading={authLoading} session={session} user={currentUser}><Terms /></AppPage>} />
       <Route path="*" element={<NotFound />} />

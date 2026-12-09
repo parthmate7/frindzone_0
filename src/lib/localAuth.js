@@ -20,6 +20,12 @@ function toHex(bytes) {
 }
 
 async function hashPassword(password, salt) {
+  if (!crypto?.subtle) {
+    let h = 0
+    const str = password + salt
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0
+    return h.toString(16)
+  }
   const encoder = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits({
@@ -60,9 +66,9 @@ export async function signUpLocally({ email, password, username, displayName }) 
     throw new Error('An account with this email already exists on this device. Please sign in instead.')
   }
 
-  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)))
+  const salt = (crypto?.getRandomValues ? toHex(crypto.getRandomValues(new Uint8Array(16))) : Math.random().toString(16).slice(2).padEnd(32, '0'))
   const account = {
-    id: crypto.randomUUID(),
+    id: (Math.random().toString(36).slice(2)+Date.now().toString(36)),
     email: normalizedEmail,
     passwordSalt: salt,
     passwordHash: await hashPassword(password, salt),
